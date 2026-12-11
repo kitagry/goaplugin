@@ -1,6 +1,7 @@
 package slogdriver_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/kitagry/goaplugin/slogdriver"
@@ -40,4 +41,22 @@ func generateFiles(t *testing.T, roots []eval.Root) []*codegen.File {
 	}
 	files = append(files, httpFiles...)
 	return files
+}
+
+// Cloud Logging reads httpRequest.latency as a protobuf Duration, whose JSON
+// form is "0.0123s". time.Duration.String() ("12.3ms") is not parseable.
+func TestGenerateLoggerFile_LatencyFormat(t *testing.T) {
+	file := slogdriver.GenerateLoggerFile("")
+
+	var src string
+	for _, s := range file.SectionTemplates {
+		src += s.Source
+	}
+
+	if strings.Contains(src, "time.Since(start).String()") {
+		t.Error("latency must not use time.Duration.String(): Cloud Logging cannot parse e.g. \"12.3ms\"")
+	}
+	if !strings.Contains(src, "slogdriver.MakeLatency(time.Since(start), true)") {
+		t.Error("latency should be built with slogdriver.MakeLatency")
+	}
 }
