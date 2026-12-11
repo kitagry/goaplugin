@@ -147,7 +147,9 @@ func slogdriverHttpMiddleware(logger *Logger, healthCheckPaths []string) func(h 
 			res.ContentLength = int64(rw.ContentLength)
 
 			p := slogdriver.MakeHTTPPayload(r, &res)
-			p.Latency = time.Since(start).String()
+			// Cloud Logging parses httpRequest.latency as a protobuf Duration ("0.0123s"),
+			// so time.Duration.String() ("12.3ms") would be ignored.
+			p.Latency = slogdriver.MakeLatency(time.Since(start), true)
 
 			var level slog.Level
 			switch {
